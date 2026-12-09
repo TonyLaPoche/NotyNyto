@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fetchPublicArtistCatalog } from './fetchPublicArtistCatalog'
+import { buildProfileRequestUrl, fetchPublicArtistCatalog } from './fetchPublicArtistCatalog'
 
 describe('fetchPublicArtistCatalog', () => {
   it('appelle le proxy et retourne le catalogue', async () => {
@@ -22,6 +22,13 @@ describe('fetchPublicArtistCatalog', () => {
     const catalog = await fetchPublicArtistCatalog('@noty2686', fetcher as unknown as typeof fetch)
     expect(fetcher).toHaveBeenCalledWith('/api/suno/profile?handle=noty2686')
     expect(catalog.artist.handle).toBe('noty2686')
+  })
+
+  it('utilise l API Vercel depuis GitHub Pages', () => {
+    expect(buildProfileRequestUrl('noty2686', 'tonylapoche.github.io')).toBe(
+      'https://noty-nyto.vercel.app/api/suno/profile?handle=noty2686',
+    )
+    expect(buildProfileRequestUrl('noty2686', 'localhost')).toBe('/api/suno/profile?handle=noty2686')
   })
 
   it('rejette un handle invalide', async () => {

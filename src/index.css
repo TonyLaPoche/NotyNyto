@@ -65,6 +65,10 @@ body {
   padding-bottom: 220px;
 }
 
+.app--player-embed {
+  padding-bottom: 280px;
+}
+
 .atmosphere {
   position: fixed;
   inset: 0;
@@ -752,6 +756,38 @@ h1 {
   pointer-events: none;
 }
 
+.player-embed {
+  grid-area: embed;
+  width: 100%;
+  height: 180px;
+  border: 0;
+  border-radius: 12px;
+  background: #070b14;
+}
+
+.player-bar--embed {
+  grid-template-columns: 1fr auto;
+  grid-template-areas:
+    'embed embed'
+    'controls compact';
+}
+
+.player-bar--embed.player-bar--expanded {
+  grid-template-areas:
+    'embed embed'
+    'controls compact'
+    'extra extra'
+    'lyrics lyrics';
+}
+
+.player-bar--embed > img,
+.player-bar--embed .cover--empty,
+.player-bar--embed .player-bar__meta,
+.player-bar--embed .player-bar__progress,
+.player-bar--embed .player-seek {
+  display: none;
+}
+
 .material-symbols-outlined {
   font-family: 'Material Symbols Outlined';
   font-weight: normal;
@@ -842,6 +878,11 @@ code {
 
   .player-bar__controls {
     justify-content: space-between;
+  }
+
+  .player-bar--embed,
+  .player-bar--embed.player-bar--expanded {
+    grid-template-columns: 1fr auto;
   }
 }
 

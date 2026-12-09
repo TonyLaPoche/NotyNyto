@@ -1,6 +1,20 @@
 import type { ArtistCatalog } from '../../domain/entities/track'
 import { parseArtistInput } from './parseArtistInput'
 
+const PUBLISHED_API_ORIGIN = 'https://noty-nyto.vercel.app'
+
+export function buildProfileRequestUrl(handle: string, hostname = ''): string {
+  const path = `/api/suno/profile?handle=${encodeURIComponent(handle)}`
+  const configured = import.meta.env.VITE_API_ORIGIN
+  if (typeof configured === 'string' && configured.trim()) {
+    return `${configured.replace(/\/$/, '')}${path}`
+  }
+  if (hostname === 'github.io' || hostname.endsWith('.github.io')) {
+    return `${PUBLISHED_API_ORIGIN}${path}`
+  }
+  return path
+}
+
 export async function fetchPublicArtistCatalog(
   input: string,
   fetcher: typeof fetch = fetch,
@@ -10,7 +24,8 @@ export async function fetchPublicArtistCatalog(
     throw new Error('Handle ou URL artiste invalide')
   }
 
-  const response = await fetcher(`/api/suno/profile?handle=${encodeURIComponent(handle)}`)
+  const hostname = typeof window === 'undefined' ? '' : window.location.hostname
+  const response = await fetcher(buildProfileRequestUrl(handle, hostname))
   const rawText = await response.text()
 
   let payload: ArtistCatalog | { error?: string }

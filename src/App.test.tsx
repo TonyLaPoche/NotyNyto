@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 
@@ -86,8 +86,8 @@ describe('App', () => {
     expect(await screen.findByRole('button', { name: 'Ajouter a la bibliotheque' })).toBeInTheDocument()
     expect(screen.getAllByText('Grande Soeur').length).toBeGreaterThan(0)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Lecture' }))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument())
+    const embed = await screen.findByTitle('Lecture de Grande Soeur')
+    expect(embed).toHaveAttribute('src', 'https://suno.com/embed/t1')
 
     fireEvent.click(screen.getByRole('button', { name: 'Agrandir le lecteur' }))
     fireEvent.click(screen.getByRole('button', { name: 'Lyrics' }))

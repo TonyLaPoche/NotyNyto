@@ -122,16 +122,30 @@ export const config = {
   runtime: 'edge',
 }
 
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
+}
+
+function json(body: unknown, status: number, extra?: Record<string, string>) {
+  return Response.json(body, { status, headers: { ...CORS_HEADERS, ...extra } })
+}
+
 export default async function handler(request: Request): Promise<Response> {
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: CORS_HEADERS })
+  }
+
   if (request.method !== 'GET') {
-    return Response.json({ error: 'Method not allowed' }, { status: 405 })
+    return json({ error: 'Method not allowed' }, 405)
   }
 
   const url = new URL(request.url)
   const rawHandle = url.searchParams.get('handle') ?? ''
   const handle = parseHandle(rawHandle) ?? (HANDLE_PATTERN.test(rawHandle) ? rawHandle.toLowerCase() : null)
   if (!handle) {
-    return Response.json({ error: 'Handle invalide' }, { status: 400 })
+    return json({ error: 'Handle invalide' }, 400)
   }
 
   const page = Number(url.searchParams.get('page') ?? '1') || 1
@@ -146,23 +160,20 @@ export default async function handler(request: Request): Promise<Response> {
     })
 
     if (response.status === 404) {
-      return Response.json({ error: 'Artiste introuvable' }, { status: 404 })
+      return json({ error: 'Artiste introuvable' }, 404)
     }
 
     if (!response.ok) {
-      return Response.json({ error: 'Suno a refuse la requete publique' }, { status: 502 })
+      return json({ error: 'Suno a refuse la requete publique' }, 502)
     }
 
     const payload = await response.json()
     const catalog = mapProfile(payload)
 
-    return Response.json(catalog, {
-      status: 200,
-      headers: {
-        'Cache-Control': 's-maxage=600, stale-while-revalidate=300',
-      },
+    return json(catalog, 200, {
+      'Cache-Control': 's-maxage=600, stale-while-revalidate=300',
     })
   } catch {
-    return Response.json({ error: 'Impossible de lire le profil public Suno' }, { status: 502 })
+    return json({ error: 'Impossible de lire le profil public Suno' }, 502)
   }
 }

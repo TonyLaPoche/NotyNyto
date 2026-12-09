@@ -1,4 +1,4 @@
-import { toPlayableAudioUrl } from '../adapters/sunoProfileAdapter'
+import { canStreamInAudioElement, toPlayableAudioUrl } from '../adapters/sunoProfileAdapter'
 
 const DB_NAME = 'suno-public-player-audio'
 const STORE_NAME = 'tracks'
@@ -161,10 +161,11 @@ export async function getCachedAudioByteLength(): Promise<number> {
   }
 }
 
-export async function resolvePlayableUrl(trackId: string, remoteUrl: string): Promise<string> {
+export async function resolvePlayableUrl(trackId: string, remoteUrl: string): Promise<string | null> {
   const cached = await getCachedTrackAudio(trackId)
   if (cached) {
     return URL.createObjectURL(new Blob([cached.buffer], { type: cached.mimeType }))
   }
-  return toPlayableAudioUrl(trackId, remoteUrl)
+  const remote = toPlayableAudioUrl(trackId, remoteUrl)
+  return canStreamInAudioElement(remote) ? remote : null
 }

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   buildSunoProfileUrl,
   mapSunoProfileResponse,
+  canStreamInAudioElement,
+  sunoEmbedUrl,
   toPlayableAudioUrl,
 } from '../adapters/sunoProfileAdapter'
 
@@ -106,6 +108,12 @@ describe('sunoProfileAdapter', () => {
     expect(
       toPlayableAudioUrl('abc', 'https://d2lwuy8qc234o3.cloudfront.net/1/clip/abc.m4a'),
     ).toBe('https://cdn1.suno.ai/abc.mp4')
+  })
+
+  it('refuse le CDN public ferme et pointe vers l embed Suno', () => {
+    expect(canStreamInAudioElement('https://cdn1.suno.ai/abc.mp4')).toBe(false)
+    expect(canStreamInAudioElement('https://cdn.example/song.mp3')).toBe(true)
+    expect(sunoEmbedUrl('abc def')).toBe('https://suno.com/embed/abc%20def')
   })
 
   it('supporte un profil sans clips', () => {

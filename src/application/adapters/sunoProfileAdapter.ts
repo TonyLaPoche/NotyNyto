@@ -37,6 +37,19 @@ export function isBrowserPlayableAudioUrl(url: string): boolean {
   return true
 }
 
+/** cdn1.suno.ai répond 403 Missing Key-Pair-Id depuis la fermeture des MP3/MP4 publics. */
+const CLOSED_PUBLIC_CDN = /^https:\/\/cdn1\.suno\.ai\/[^/?#]+\.mp4(?:\?|$)/i
+
+export function canStreamInAudioElement(url: string): boolean {
+  if (!isBrowserPlayableAudioUrl(url)) return false
+  if (CLOSED_PUBLIC_CDN.test(url)) return false
+  return true
+}
+
+export function sunoEmbedUrl(trackId: string): string {
+  return `https://suno.com/embed/${encodeURIComponent(trackId)}`
+}
+
 export function fallbackMp4Url(trackId: string): string {
   return `https://cdn1.suno.ai/${trackId}.mp4`
 }

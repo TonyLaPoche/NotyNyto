@@ -32,13 +32,13 @@ describe('offlineAudioCache', () => {
     expect((await getCachedTrackAudio('track-1'))?.trackId).toBe('track-1')
 
     const playable = await resolvePlayableUrl('track-1', 'https://cdn1.suno.ai/track-1.mp4')
-    expect(playable.startsWith('blob:')).toBe(true)
+    expect(playable?.startsWith('blob:')).toBe(true)
 
     const remote = await resolvePlayableUrl(
       'missing',
       'https://d2lwuy8qc234o3.cloudfront.net/1/clip/missing.m4a',
     )
-    expect(remote).toBe('https://cdn1.suno.ai/missing.mp4')
+    expect(remote).toBeNull()
 
     await removeCachedTrackAudio('track-1')
     expect(await listCachedTrackIds()).toEqual([])

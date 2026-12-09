@@ -17,6 +17,7 @@ import {
   removeArtistCatalog,
   saveArtistCatalog,
 } from './application/usecases/artistLibrary'
+import { canStreamInAudioElement, sunoEmbedUrl } from './application/adapters/sunoProfileAdapter'
 import { fetchPublicArtistCatalog } from './application/usecases/fetchPublicArtistCatalog'
 import {
   cacheTrackAudio,
@@ -103,6 +104,9 @@ function App() {
   const playableTrackIdRef = useRef<string | null>(null)
 
   const activeTrack = playQueue.find((track) => track.id === activeTrackId) ?? playQueue[0] ?? null
+  const directAudio =
+    playableUrl && (playableUrl.startsWith('blob:') || canStreamInAudioElement(playableUrl)) ? playableUrl : null
+  const embedMode = Boolean(activeTrack) && !directAudio
   const currentTrackIndex = activeTrack ? playQueue.findIndex((track) => track.id === activeTrack.id) : -1
   const inLibrary = Boolean(
     activeCatalog && library.some((entry) => entry.artist.handle === activeCatalog.artist.handle),
@@ -210,14 +214,14 @@ function App() {
       const trackId = activeTrack.id
       const nextUrl = await resolvePlayableUrl(trackId, activeTrack.audioUrl)
       if (cancelled) {
-        if (nextUrl.startsWith('blob:')) URL.revokeObjectURL(nextUrl)
+        if (nextUrl?.startsWith('blob:')) URL.revokeObjectURL(nextUrl)
         return
       }
       if (objectUrlRef.current) {
         URL.revokeObjectURL(objectUrlRef.current)
         objectUrlRef.current = null
       }
-      if (nextUrl.startsWith('blob:')) {
+      if (nextUrl?.startsWith('blob:')) {
         objectUrlRef.current = nextUrl
       }
       playableTrackIdRef.current = trackId
@@ -234,7 +238,7 @@ function App() {
 
   useEffect(() => {
     const audio = audioRef.current
-    if (!audio || !playableUrl) return
+    if (!audio || !directAudio) return
 
     const trackId = playableTrackIdRef.current
     audio.load()
@@ -266,7 +270,7 @@ function App() {
     }
     audio.addEventListener('canplay', onCanPlay)
     return () => audio.removeEventListener('canplay', onCanPlay)
-  }, [playableUrl])
+  }, [directAudio])
 
   /* c8 ignore start -- Media Session API absente en tests */
   useEffect(() => {
@@ -482,11 +486,7 @@ function App() {
 
   const handlePlayPause = async () => {
     const audio = audioRef.current
-    if (!audio) return
-    if (!playableUrl) {
-      setError('Audio en cours de preparation...')
-      return
-    }
+    if (!audio || !directAudio) return
     if (audio.paused) {
       await playCurrentAudio()
       return
@@ -518,6 +518,10 @@ function App() {
   }
 
   const downloadTrack = async (track: Track) => {
+    if (!canStreamInAudioElement(track.audioUrl)) {
+      setError('Suno ne fournit plus ce fichier. La lecture passe par le lecteur Suno.')
+      return
+    }
     if (!canDownloadForOffline(networkQuality)) {
       setError('Reseau insuffisant pour telecharger. Passe en Wi-Fi ou 4G.')
       return
@@ -573,8 +577,13 @@ function App() {
 
   const runDownloadAll = async () => {
     if (!activeCatalog) return
-    const pending = activeCatalog.tracks.filter((track) => !cachedIds.includes(track.id))
-    if (pending.length === 0) return
+    const pending = activeCatalog.tracks.filter(
+      (track) => !cachedIds.includes(track.id) && canStreamInAudioElement(track.audioUrl),
+    )
+    if (pending.length === 0) {
+      setError('Suno ne fournit plus ces fichiers. La lecture passe par le lecteur Suno.')
+      return
+    }
 
     setDownloadProgress({ label: pending[0].title, percent: 0, current: 0, total: pending.length })
     try {
@@ -634,11 +643,13 @@ function App() {
           ? activePlaylist?.name ?? 'Playlist'
           : activeCatalog?.artist.displayName ?? 'Artiste'
 
-  const playerLayoutClass = activeTrack
-    ? isPlayerExpanded
-      ? 'app--player-expanded'
-      : 'app--player-collapsed'
-    : ''
+  const playerLayoutClass = !activeTrack
+    ? ''
+    : embedMode
+      ? 'app--player-embed'
+      : isPlayerExpanded
+        ? 'app--player-expanded'
+        : 'app--player-collapsed'
 
   return (
     <main className={`app ${isPlaying ? 'app--playing' : ''} ${playerLayoutClass}`} style={appStyle}>
@@ -991,9 +1002,18 @@ function App() {
 
       {activeTrack && (
         <aside
-          className={`player-bar ${isPlaying ? 'player-bar--playing' : ''} ${isPlayerExpanded ? 'player-bar--expanded' : 'player-bar--collapsed'}`}
+          className={`player-bar ${isPlaying ? 'player-bar--playing' : ''} ${embedMode ? 'player-bar--embed' : ''} ${isPlayerExpanded ? 'player-bar--expanded' : 'player-bar--collapsed'}`}
           aria-label="Lecteur"
         >
+          {embedMode && (
+            <iframe
+              className="player-embed"
+              src={sunoEmbedUrl(activeTrack.id)}
+              title={`Lecture de ${activeTrack.title}`}
+              allow="autoplay; encrypted-media; fullscreen"
+              referrerPolicy="strict-origin-when-cross-origin"
+            />
+          )}
           <div
             className="player-bar__progress"
             aria-hidden
@@ -1020,14 +1040,16 @@ function App() {
             </button>
           )}
           <div className="player-bar__compact-actions">
-            <button
-              type="button"
-              className="player-bar__play"
-              aria-label={isPlaying ? 'Pause' : 'Lecture'}
-              onClick={() => void handlePlayPause()}
-            >
-              <Icon name={isPlaying ? 'pause' : 'play_arrow'} />
-            </button>
+            {!embedMode && (
+              <button
+                type="button"
+                className="player-bar__play"
+                aria-label={isPlaying ? 'Pause' : 'Lecture'}
+                onClick={() => void handlePlayPause()}
+              >
+                <Icon name={isPlaying ? 'pause' : 'play_arrow'} />
+              </button>
+            )}
             <button
               type="button"
               className="player-bar__toggle"
@@ -1049,14 +1071,16 @@ function App() {
                 <button type="button" aria-label="Piste precedente" onClick={() => goToRelativeTrack(-1, true)}>
                   <Icon name="skip_previous" />
                 </button>
-                <button
-                  type="button"
-                  className="player-bar__play"
-                  aria-label={isPlaying ? 'Pause' : 'Lecture'}
-                  onClick={() => void handlePlayPause()}
-                >
-                  <Icon name={isPlaying ? 'pause' : 'play_arrow'} />
-                </button>
+                {!embedMode && (
+                  <button
+                    type="button"
+                    className="player-bar__play"
+                    aria-label={isPlaying ? 'Pause' : 'Lecture'}
+                    onClick={() => void handlePlayPause()}
+                  >
+                    <Icon name={isPlaying ? 'pause' : 'play_arrow'} />
+                  </button>
+                )}
                 <button type="button" aria-label="Piste suivante" onClick={() => goToRelativeTrack(1, true)}>
                   <Icon name="skip_next" />
                 </button>
@@ -1123,7 +1147,7 @@ function App() {
             ref={audioRef}
             className="audio-element"
             preload="metadata"
-            src={playableUrl ?? undefined}
+            src={directAudio ?? undefined}
             aria-label="Lecteur audio principal"
             onPlay={() => setIsPlaying(true)}
             onPause={() => setIsPlaying(false)}

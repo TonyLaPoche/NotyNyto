@@ -58,6 +58,7 @@ function sunoProfileDevApi(): Plugin {
 }
 
 export default defineConfig({
+  base: process.env.VITE_BASE_PATH || '/',
   plugins: [
     react(),
     sunoProfileDevApi(),
@@ -71,7 +72,7 @@ export default defineConfig({
         theme_color: '#0c1118',
         background_color: '#0c1118',
         display: 'standalone',
-        start_url: '/',
+        start_url: '.',
         icons: [
           {
             src: '/pwa-icon.svg',
